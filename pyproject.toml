@@ -1,0 +1,11 @@
+[project]
+name = "demandiq"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pandas==2.3.3", "lightgbm==4.6.0", "scikit-learn==1.7.2"]
+
+[dependency-groups]
+dev = ["pytest==8.4.2"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
