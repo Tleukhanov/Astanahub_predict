@@ -86,14 +86,15 @@ The synthetic supplier arrives on day two, with the next replenishment opportuni
 | Safety stock | 2 kg |
 | On hand | 5 kg |
 | Confirmed incoming supply | 1 kg |
-| Net requirement | 19.979 kg |
-| Draft order | 10 × 2 kg = 20 kg |
+| Pre-delivery lost sales (ingredient equivalent) | 2.838 kg |
+| Net requirement | 17.141 kg |
+| Draft order | 9 × 2 kg = 18 kg |
 
-**2.838 kg is missing before delivery.** The draft flags this separately. The current balance carries unmet demand forward as an obligation. If unavailable meals represent lost sales, this can overstate the later order.
+**2.838 kg is missing before delivery.** The restaurant default (`lost_sales`) reports this warning but excludes the missed meals from the later order. For demand that can be fulfilled later, `backorder` carries the shortage forward: 19.979 kg net, or 10 packs. These are scenario estimates, not measured lost sales.
 
 ## Dashboard
 
-Select `2015-11-07`, enter `40` for STEAK and leave the field. The recommended beef order changes from 10 to 13 packs. Override it to 14 packs and confirm. Repeating the identical confirmation returns the same SQLite record. Select an earlier date to compare predictions with actuals.
+Select `2015-11-07`, enter `40` for STEAK and leave the field. The early beef shortage rises to 8.727 kg. Under `lost_sales`, the later order stays at 9 packs because the extra demand precedes delivery. Switch to `backorder` to see the recommendation increase to 13 packs. Switching policies clears manual pack overrides. Override to 14 packs and confirm. Repeating the identical confirmation returns the same SQLite record.
 
 ![Russian dashboard showing sales forecasts, pre-delivery shortages and a synthetic beef order](docs/images/dashboard.png)
 

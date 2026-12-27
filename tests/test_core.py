@@ -41,7 +41,7 @@ def test_metrics():
 
 
 def test_control():
-    result = order([6000, 12000], Supply(5000, 2000, 2000, 4000))
+    result = order([6000, 12000], Supply(5000, 2000, 2000, 4000), policy="backorder")
     assert (result["deficit_g"], result["packs"], result["order_g"]) == (15000, 8, 16000)
     assert result["early_g"] == 1000
     assert order([0, 0], Supply(1, 0, 2, 4))["packs"] == 0
@@ -50,8 +50,10 @@ def test_control():
 
 def test_receipts():
     s = Supply(1, 0, 1, 0, ((1, 9, False), (2, 7, True), (3, 9, True)))
-    result = order([5, 4], s)
+    result = order([5, 4], s, policy="backorder")
     assert result["early_g"] == 4 and result["order_g"] == 1
+    lost = order([5, 4], s)
+    assert lost["lost_sales_g"] == 4 and lost["surplus_g"] == 3
 
 
 def test_shared_stock():

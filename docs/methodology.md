@@ -30,6 +30,13 @@ Let `e = prediction − actual`. WAPE is `100 × sum(abs(e)) / sum(actual)`, MAE
 
 Calculate gross grams per serving. Nested recipes specify gross inputs per 1,000 g of usable output. Sum contributions across dishes before rounding daily requirements up to integer grams. Invalid recipes, cycles, incompatible supply units or unknown stock block the draft.
 
-Consume the earliest-expiring lots first. Expiry is the last usable day. Confirmed receipts arrive before consumption and are assumed usable through the window. Carry unmet demand forward and report the peak shortfall before arrival separately. Order enough for the greater of the peak outstanding demand from arrival onward and the closing deficit including reserve. Apply the minimum only to positive deficits, then round up to whole packs. A later delivery cannot prevent an earlier stockout.
+Consume the earliest-expiring lots first. Expiry is the last usable day. Confirmed receipts arrive before consumption and are assumed usable through the window. `order`, `draft`, `scenario` and the dashboard requests accept `policy`:
+
+- `lost_sales` (restaurant default): at the end of each day **before** arrival, add that day's unmet quantity to `lost_sales_g` and clear it. Later receipts cannot serve those missed meals.
+- `backorder`: keep the unfilled quantity as an obligation until stock is available. `lost_sales_g` is zero.
+
+`need_g` always includes the full forecast. `early_g` is the peak pre-delivery shortfall before clearing losses, not the sum of lost sales over multiple days. `shortage_day` is the first projected shortage without the proposed order. For example, 3,000 g needed on day one with no stock, reserve or later demand gives a 3,000 g warning under both policies. With 1,000 g packs and no minimum, a day-two delivery requires zero packs under `lost_sales` and three under `backorder`.
+
+From arrival onward the proposed order can still prevent shortages. Order enough for the greater of the peak outstanding demand from arrival onward and the closing deficit including reserve. Apply the minimum only to positive deficits, then round up to whole packs. Manual under-ordering is reported separately from pre-delivery losses.
 
 The dashboard stores the original recommendation, scenario, manual overrides and model identity in a local SQLite confirmation. Uniqueness applies to the serialized payload, not a supplier-side order identifier.

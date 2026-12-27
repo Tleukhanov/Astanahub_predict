@@ -22,3 +22,15 @@ def test_partial_yield_and_cycle():
         list(draft(frame, recipes))
     with pytest.raises(ValueError, match="unit"):
         order([0, 0], Supply(1, 0, 1, 0, unit="ml"))
+
+
+def test_prearrival_demand_policy():
+    supply = Supply(0, 0, 1000, 2000)
+    needs = [3000, 0, 0]
+    lost = order(needs, supply, arrival=2)
+    deferred = order(needs, supply, arrival=2, policy="backorder")
+    assert lost["early_g"] == deferred["early_g"] == 3000
+    assert (lost["lost_sales_g"], lost["order_g"]) == (3000, 0)
+    assert (deferred["lost_sales_g"], deferred["order_g"]) == (0, 3000)
+    with pytest.raises(ValueError, match="policy"):
+        order(needs, supply, policy="unknown")

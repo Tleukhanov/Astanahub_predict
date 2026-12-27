@@ -12,9 +12,9 @@ from .cli import OUT
 from .purchasing import draft, RECIPES
 
 
-def scenario(frame, changes, manual):
+def scenario(frame, changes, manual, *, policy="lost_sales"):
     base = frame[frame.h <= 3].pivot(index="date", columns="dish", values="forecast")
-    original = {r["ingredient"]: r for r in draft(base)}
+    original = {r["ingredient"]: r for r in draft(base, policy=policy)}
     adjusted = base.copy()
     for dish, qty in changes.items():
         if dish not in base.columns or type(qty) is not int or not 0 <= qty <= 10000:
@@ -23,7 +23,7 @@ def scenario(frame, changes, manual):
     if manual.keys() - original.keys():
         raise ValueError("Unknown item")
     lines = []
-    for line in draft(adjusted):
+    for line in draft(adjusted, policy=policy):
         item = line["ingredient"]
         packs = manual.get(item, line["packs"])
         if type(packs) is not int or not 0 <= packs <= 10000:
@@ -76,7 +76,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             body = json.loads(self.rfile.read(length))
             frame = self.server.frames[body["origin"]]
-            result = scenario(frame, body["changes"], body["manual"])
+            result = scenario(frame, body["changes"], body["manual"],
+                              policy=body.get("policy", "lost_sales"))
             result["model"] = self.server.meta["model"]
             if self.path == "/confirm":
                 result["id"] = confirm(result, OUT / "orders.sqlite")

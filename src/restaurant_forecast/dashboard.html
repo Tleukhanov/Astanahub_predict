@@ -21,7 +21,9 @@ input{width:96px;text-align:right}input:invalid,.warn{color:#993d15;background:#
 <p id="info"></p><div id="msg" role="status"></div></aside>
 <section><div class="row"><h2 class="heading-6" id="forecast"></h2><button id="reset"></button></div>
 <p class="caption-2" id="hint"></p><div class="scroll" id="sales"></div></section>
-<section><h2 class="heading-6" id="order"></h2><p id="warnings"></p><div class="scroll" id="items"></div>
+<section><div class="row"><h2 class="heading-6" id="order"></h2>
+<label><span id="policyLabel"></span> <select id="policy"><option value="lost_sales"></option><option value="backorder"></option></select></label></div>
+<p id="warnings"></p><div class="scroll" id="items"></div>
 <div id="explain"></div></section>
 <footer class="caption-2" id="source"></footer>
 </main>
@@ -52,6 +54,9 @@ function render(r){
  $('sales').innerHTML=table([t('Блюдо','Тағам'),t('Неделю назад','Бір апта бұрын'),t('Прогноз','Болжам'),t('Диапазон','Аралық'),t('Факт','Нақты'),t('Сценарий','Сценарий')],
  r.tomorrow.map(x=>[x.dish,n(x.weekly),`<b>${n(x.forecast)}</b>`,`${n(x.low)} … ${n(x.high)}`,n(x.actual),input(x.dish,changes,n(x.forecast))]))
  $('order').textContent=t('Черновик заказа · упаковки','Тапсырыс жобасы · қаптама')
+ $('policyLabel').textContent=t('Спрос до поставки','Жеткізуге дейінгі сұраныс')
+ $('policy').options[0].textContent=t('Не переносить нехватку','Тапшылықты көшірмеу')
+ $('policy').options[1].textContent=t('Перенести на поставку','Жеткізуге көшіру')
  const alerts=r.lines.filter(x=>x.early_g).map(x=>nameOf(x.ingredient)+' '+kg(x.early_g))
  $('warnings').innerHTML=alerts.length?`<span class="warn">${t('Не хватит до поставки','Жеткізуге дейін жетіспейді')} (${day}): ${alerts.join(', ')}</span>`:''
  $('items').innerHTML=table([t('Продукт','Өнім'),t('Нужно','Қажет'),t('Дефицит','Тапшылық'),t('Исходно','Бастапқы'),t('Расчёт','Есеп'),t('Вручную','Қолмен'),t('Заказ','Тапсырыс')],
@@ -59,6 +64,7 @@ function render(r){
  $('explain').innerHTML=r.lines.map(x=>`<details ${x.ingredient==='beef'?'open':''}><summary>${nameOf(x.ingredient)} · ${t('Как рассчитано','Есептеу жолы')}</summary>
  ${Object.keys(r.forecast).filter(k=>r.recipes[k][x.ingredient]).map(k=>`<p>${k}: (${r.dates.map((d,i)=>n(i===0?changes[k]??r.forecast[k][d]:r.forecast[k][d])).join(' + ')}) × ${r.recipes[k][x.ingredient]} г</p>`).join('')}
  <p>${t('Потребность с округлением вверх до грамма за день','Күн сайын грамға дейін жоғары дөңгелектелген қажеттілік')} ${kg(x.need_g)}
+ − ${t('потерянный спрос до поставки','жеткізуге дейін жоғалған сұраныс')} ${kg(x.lost_sales_g)}
  + ${t('запас','резерв')} ${kg(x.reserve_g)} − ${t('остаток','қалдық')} ${kg(x.stock_g)} − ${t('в пути','жолда')} ${kg(x.incoming_g)}.
  ${t('Минимум','Ең азы')} ${kg(x.minimum_g)}. ${t('Баланс сверх запаса','Резервтен артық қалдық')} ${kg(x.final_surplus_g)}</p></details>`).join('')
  $('warnings').innerHTML+=r.lines.filter(x=>x.short_g).map(x=>`<p class="warn">${nameOf(x.ingredient)}: ${t('правка ниже потребности','қажеттіліктен аз')} ${kg(x.short_g)}</p>`).join('')
@@ -70,7 +76,7 @@ async function update(save=false){
  $('save').disabled=true
  $('msg').textContent=t('Расчёт…','Есептеу…')
  try{
-  const res=await fetch(save?'/confirm':'/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:$('origin').value,changes,manual})})
+  const res=await fetch(save?'/confirm':'/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:$('origin').value,changes,manual,policy:$('policy').value})})
   if(!res.ok)throw Error()
   const r=await res.json()
   if(id!==seq)return
@@ -90,6 +96,7 @@ for(const area of ['sales','items']){
  }
 }
 $('reset').onclick=$('origin').onchange=()=>{changes={};manual={};update()}
+$('policy').onchange=()=>{manual={};update()}
 $('lang').onclick=()=>{kk=!kk;document.documentElement.lang=kk?'kk':'ru';update()}
 $('save').onclick=()=>update(true)
 update()

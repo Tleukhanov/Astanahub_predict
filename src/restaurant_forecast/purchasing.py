@@ -17,8 +17,10 @@ class Supply:
     lots: tuple = ()
 
 
-def order(needs, supply, arrival=2):
+def order(needs, supply, arrival=2, *, policy="lost_sales"):
     """Coverage ends immediately before the next delivery slot, len(needs)+1."""
+    if policy not in ("lost_sales", "backorder"):
+        raise ValueError("Unknown unmet demand policy")
     s = supply
     if s.stock is None:
         raise ValueError("Unknown stock")
@@ -30,7 +32,7 @@ def order(needs, supply, arrival=2):
     if sum(q for _, q in lots) != s.stock or any(q < 0 for _, q in lots):
         raise ValueError("Invalid lot balance")
     heapify(lots)
-    incoming = early = expired = outstanding = 0
+    incoming = early = expired = outstanding = lost = 0
     first = None
     bridge = 0
     for day, need in enumerate(needs, 1):
@@ -52,12 +54,17 @@ def order(needs, supply, arrival=2):
             first = day
         if day < arrival:
             early = max(early, outstanding)
+            if policy == "lost_sales":
+                lost += outstanding
+                outstanding = 0
         else:
+            # From arrival onward, the proposed order can still cover this demand.
             bridge = max(bridge, outstanding)
     balance = sum(q for _, q in lots) - outstanding
     deficit = max(bridge, s.reserve - balance)
     packs = (max(s.minimum, deficit) + s.pack - 1) // s.pack if deficit else 0
-    return dict(need_g=sum(needs), stock_g=s.stock, incoming_g=incoming, expired_g=expired,
+    return dict(policy=policy, lost_sales_g=lost,
+                need_g=sum(needs), stock_g=s.stock, incoming_g=incoming, expired_g=expired,
                 reserve_g=s.reserve, deficit_g=deficit, early_g=early,
                 shortage_day=first, pack_g=s.pack, minimum_g=s.minimum,
                 packs=packs, order_g=packs*s.pack, surplus_g=balance+packs*s.pack-s.reserve)
@@ -93,7 +100,7 @@ def expand(dish, recipes, supplies, path=()):
     return totals
 
 
-def draft(forecast, recipes=RECIPES, supplies=SUPPLIES):
+def draft(forecast, recipes=RECIPES, supplies=SUPPLIES, *, policy="lost_sales"):
     if forecast.isna().any().any() or (forecast < 0).any().any():
         raise ValueError("Incomplete forecast")
     contributions = {}
@@ -106,4 +113,4 @@ def draft(forecast, recipes=RECIPES, supplies=SUPPLIES):
                  for day in zip(*parts.values())]
         yield dict(ingredient=item, synthetic=True,
                    contributions_g="; ".join(f"{k}: {sum(v)}" for k, v in parts.items()),
-                   **order(daily, supplies[item]))
+                   **order(daily, supplies[item], policy=policy))

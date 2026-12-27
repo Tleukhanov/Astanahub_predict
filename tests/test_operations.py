@@ -17,7 +17,11 @@ def test_confirmation(tmp_path):
                               "2025-01-04"], h=[1, 2, 3], dish="STEAK", forecast=8.0))
     result = scenario(frame, {"STEAK": 40}, {"beef": 7})
     line, = result["lines"]
-    assert (line["original_packs"], line["packs"], line["final_packs"]) == (2, 5, 7)
+    assert (line["original_packs"], line["packs"], line["final_packs"]) == (2, 3, 7)
+    assert line["lost_sales_g"] == 5000
+    deferred = scenario(frame, {"STEAK": 40}, {"beef": 7}, policy="backorder")
+    assert deferred["lines"][0]["packs"] == 5
     db = tmp_path / "orders.sqlite"
     assert confirm(result, db) == confirm(result, db)
+    assert confirm(deferred, db) != confirm(result, db)
     assert confirm(scenario(frame, {}, {}), db) != confirm(result, db)
