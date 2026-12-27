@@ -22,6 +22,29 @@ LightGBM uses absolute-error loss, 100 trees, 15 leaves, learning rate 0.05, see
 
 For the operational export only, incomplete history or fewer than four positive days in the last 28 triggers a weekday average. A missing weekday requires manual input and blocks an incomplete draft. This fallback was not needed at the last Stuttgart origin.
 
+## Evaluation windows
+
+`scores.csv` preserves the retrospective `test` split by target date (56 dates, 392 dish-days per horizon). For `post_selection`, keep only test rows issued at or after the end of 2015-09-12, when model selection and interval calibration are complete. The selected model in `selection.json` and both alternatives use the same rows; no second selection is performed. `coverage.csv` uses this same strict sample. At horizon `h`, the first eligible target is `2015-09-12 + h days`. Only observed targets through 2015-11-07 count.
+
+| Horizon | Strict dates | Strict dish-days | LightGBM dish WAPE: test | LightGBM dish WAPE: post_selection |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 56 | 392 | 28.16% | 28.16% |
+| 2 | 55 | 385 | 28.25% | 28.29% |
+| 3 | 54 | 378 | 28.21% | 28.23% |
+| 4 | 53 | 371 | 28.26% | 28.49% |
+| 5 | 52 | 364 | 28.20% | 28.47% |
+| 6 | 51 | 357 | 28.26% | 28.59% |
+| 7 | 50 | 350 | 28.34% | 28.87% |
+| 8 | 49 | 343 | 29.08% | 29.87% |
+| 9 | 48 | 336 | 29.13% | 29.73% |
+| 10 | 47 | 329 | 29.11% | 29.93% |
+| 11 | 46 | 322 | 29.10% | 29.92% |
+| 12 | 45 | 315 | 29.07% | 29.84% |
+| 13 | 44 | 308 | 29.18% | 30.19% |
+| 14 | 43 | 301 | 29.22% | 30.41% |
+
+The differences come from the evaluation windows, not changes to the forecasts. At horizon 14 the aggregate WAPE changes from 15.48% to 16.92%.
+
 ## Scoring
 
 Let `e = prediction − actual`. WAPE is `100 × sum(abs(e)) / sum(actual)`, MAE is `mean(abs(e))`, and signed bias is `mean(e)`. Relative improvement is `100 × (1 − model WAPE / weekly WAPE)`. Zero denominators yield an unavailable ratio, not a perfect score. For the seven-dish aggregate, sum predictions and actuals by target date within a horizon first.

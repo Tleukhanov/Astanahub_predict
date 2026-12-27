@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 import pandas as pd
 
-from restaurant_forecast.experiment import features, FEATURES, compare
+from restaurant_forecast.experiment import features, FEATURES, compare, evaluation_windows
+from restaurant_forecast.forecasting import END, VALID
 
 
 def test_future_invariance_all_horizons():
@@ -24,3 +27,15 @@ def test_aggregate_before_absolute_error():
     assert scores.wape.tolist() == [50, 0, 0, 0, 0, 0]
     assert scores.improvement.iloc[1] == 100
     assert pd.isna(scores.improvement.iloc[-1])
+
+
+def test_post_selection_includes_cutoff_and_excludes_unavailable_targets():
+    day = timedelta(days=1)
+    sample = pd.DataFrame({
+        "origin": [VALID-day, VALID, VALID, END-day, END],
+        "date": [VALID+day, VALID+2*day, VALID+day, END, END+day],
+        "actual": [5, 6, None, 0, 7],
+    })
+    retrospective, strict = evaluation_windows(sample)
+    assert retrospective.index.tolist() == [0, 1, 3]
+    assert strict.index.tolist() == [1, 3]

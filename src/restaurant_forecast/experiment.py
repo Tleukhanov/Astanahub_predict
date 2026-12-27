@@ -54,6 +54,12 @@ def compare(rows, split, forecasts=MODELS):
     return pd.DataFrame(records)
 
 
+def evaluation_windows(rows):
+    """Keep the retrospective target-date comparison separate from deployable origins."""
+    targets = rows[rows.date.gt(VALID) & rows.date.le(END)].dropna(subset=["actual"])
+    return targets, targets[targets.origin.ge(VALID)]
+
+
 def run(daily):
     rows = features(daily).dropna(subset=FEATURES)
     train = rows[rows.date.le(TRAIN)].dropna(subset=["actual"])
@@ -70,13 +76,13 @@ def run(daily):
     keys = ["h", "dish"]
     errors = validation.assign(error=(validation.actual-validation[winner]).abs())
     radius = errors.groupby(keys, observed=True).error.quantile(.90, interpolation="higher")
-    evaluation = rows[rows.date.gt(VALID) & rows.date.le(END)].dropna(
-        subset=["actual"])
-    scores = pd.concat([scores, compare(evaluation, "test")], ignore_index=True)
+    evaluation, strict = evaluation_windows(rows)
+    scores = pd.concat([scores, compare(evaluation, "test"),
+                        compare(strict, "post_selection")], ignore_index=True)
     future = rows.loc[rows.origin.ge(VALID)].join(radius.rename("radius"), on=keys)
     future["low"] = (future[winner]-future.radius).clip(lower=0)
     future["high"] = future[winner]+future.radius
-    known = future.dropna(subset=["actual"])
+    known = future.loc[strict.index]
     coverage = known.actual.between(known.low, known.high).groupby(known.h).agg(["mean", "size"])
     return winner, rows, scores, future, coverage
 
@@ -99,7 +105,9 @@ def main():
     pd.DataFrame(draft(plan)).assign(version=winner+"-v1", origin=END.date(),
                                      arrival=plan.index[1].date(), through=plan.index[-1].date(),
                                      supplier="demo").to_csv(OUT / "selected_order.csv", index=False)
-    print(scores.query("h == 1").round(3).to_string(index=False))
+    print(scores.query("h == 1 and split != 'post_selection'").round(3).to_string(index=False))
+    print(scores.query("split == 'post_selection' and model == @winner and scope == 'dish'")
+          .round(3).to_string(index=False))
     print(winner, coverage.iloc[0].to_dict())
     print(plan.round(3))
 

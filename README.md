@@ -62,9 +62,11 @@ One pooled LightGBM model predicts each horizon directly. Neither forecasts nor 
 
 The forecast origin advances daily. Past observations become available for subsequent forecasts; model weights stay fixed. All methods use the same eligible rows. The last period was not used to select the model.
 
+Use `split=post_selection` in `artifacts/scores.csv` for the selected model and its matched baselines. It requires `origin >= 2015-09-12` and test targets through 2015-11-07. The original `split=test` retains the target-date comparison, including some forecasts issued before selection at longer horizons. Both splits coincide for tomorrow. At day 14 the stricter window contains 301 rather than 392 dish-days: LightGBM WAPE is 30.41% rather than 29.22%. See [counts and scores for all horizons](docs/methodology.md#evaluation-windows).
+
 ## Experimental Results
 
-Next-day forecasts on **392 dish-days over 56 test days**, from `artifacts/scores.csv` (`split=test`, `h=1`). Lower WAPE is better. MAE and bias are measured in servings per dish-day.
+Next-day forecasts on **392 dish-days over 56 test days**, from `artifacts/scores.csv` (`split=post_selection`, `h=1`). Lower WAPE is better. MAE and bias are measured in servings per dish-day.
 
 | Method | WAPE by dish | Aggregate WAPE | MAE | Bias | Relative dish WAPE improvement |
 | --- | ---: | ---: | ---: | ---: | ---: |
