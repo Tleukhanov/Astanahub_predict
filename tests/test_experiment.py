@@ -3,7 +3,7 @@ from datetime import timedelta
 import pandas as pd
 
 from restaurant_forecast.experiment import features, FEATURES, compare, evaluation_windows
-from restaurant_forecast.forecasting import END, VALID
+from restaurant_forecast.forecasting import baseline, END, VALID
 
 
 def test_future_invariance_all_horizons():
@@ -27,6 +27,45 @@ def test_aggregate_before_absolute_error():
     assert scores.wape.tolist() == [50, 0, 0, 0, 0, 0]
     assert scores.improvement.iloc[1] == 100
     assert pd.isna(scores.improvement.iloc[-1])
+
+
+def test_horizons_use_only_known_history():
+    dates = pd.date_range("2025-01-01", periods=60)
+    daily = pd.DataFrame({"x": range(1, 61)}, index=dates)
+    rows = features(daily)
+    origin = dates[30]
+    at_origin = rows[rows.origin == origin].set_index("h")
+    for h in range(1, 15):
+        lag0 = (-h) % 7
+        assert at_origin.loc[h, "week0"] == daily.x.iloc[30-lag0]
+        assert at_origin.loc[h, "week1"] == daily.x.iloc[30-lag0-7]
+        assert at_origin.loc[h, "avg7"] == daily.x.iloc[24:31].mean()
+    daily.loc[dates[31]:, "x"] = 0
+    later = features(daily)
+    later = later[(later.origin == origin) & (later.date.isin(dates[31:]))]
+    pd.testing.assert_frame_equal(at_origin.reset_index()[FEATURES],
+                                  later.reset_index(drop=True)[FEATURES])
+
+
+def test_missing_observations_propagate_through_lags_and_baseline():
+    dates = pd.date_range("2015-06-01", periods=150)
+    gap = pd.DataFrame({"x": range(150)}, index=dates)
+    gap.loc[dates[17], "x"] = float("nan")
+    rows = features(gap)
+    indexed = rows.set_index(["origin", "h"])
+    origin = dates[23]
+    # For horizon one, the latest matching weekday is six days before origin.
+    assert pd.isna(indexed.loc[(origin, 1), "week0"])
+    assert indexed.loc[(origin, 1), "week1"] == 10
+    assert pd.isna(indexed.loc[(origin, 1), "avg28"])
+    scored = rows.dropna(subset=FEATURES + ["actual"]).set_index(["origin", "h"])
+    assert (origin, 1) not in scored.index
+    assert indexed.loc[(dates[24], 1), "week0"] == 18
+    base = baseline(gap)
+    assert base.date.isin([dates[17]]).sum() == 0
+    assert base.date.isin(dates[18:46]).sum() == 0
+    assert set(base.date) == set(dates[48:150])
+    assert len(base) == 102
 
 
 def test_post_selection_includes_cutoff_and_excludes_unavailable_targets():
