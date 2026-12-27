@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>DemandIQ · Stuttgart</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5ef;color:#163e34;margin:0;font:400 16px/24px Manrope,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:24px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.heading-4{font:600 30px/36px Manrope,sans-serif;margin:0}.heading-6{font:600 20px/28px Manrope,sans-serif;margin:0}
+.caption-2,small,table{font:400 14px/20px Manrope,sans-serif}small{color:#53685e}section,aside{background:white;border-radius:16px;padding:24px;margin:16px 0}
+aside{background:#133e34;color:white}button,select,input{color:inherit;background:white;border-radius:8px;border:1px solid #bccbc2;padding:8px 12px;font:inherit}
+button,select,summary{cursor:pointer}button{font-weight:600}button:hover,select:hover{background:#dff5c3}button:active{transform:scale(.98)}:focus-visible{outline:3px solid #e19320}
+button:disabled{opacity:.6}#save{background:#cefa87;color:#133e34}#save:hover{background:#e1ffb4}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}td,th{padding:8px;border-bottom:1px solid #e2e7de}th{font-weight:500;color:#53685e}td:first-child,th:first-child{text-align:left}
+input{width:96px;text-align:right}input:invalid,.warn{color:#993d15;background:#fff0d8}.warn{padding:8px 12px;border-radius:8px}details{margin:12px 0}
+.scroll{overflow:auto}tr:hover{background:#f4f8ee}p{margin:12px 0;text-wrap:pretty}summary{font-weight:600}
+@media(max-width:680px){main,section,aside{padding:12px}button{width:100%}.heading-4{font-size:24px;line-height:32px}}
+</style>
+<main>
+<header><strong class="heading-6">DemandIQ · Stuttgart</strong><div><label id="cut" for="origin"></label> <select id="origin"></select></div>
+<button id="lang">Қазақша</button></header>
+<aside><div class="row"><h1 class="heading-4" id="title"></h1><button id="save" disabled></button></div>
+<p id="info"></p><div id="msg" role="status"></div></aside>
+<section><div class="row"><h2 class="heading-6" id="forecast"></h2><button id="reset"></button></div>
+<p class="caption-2" id="hint"></p><div class="scroll" id="sales"></div></section>
+<section><div class="row"><h2 class="heading-6" id="order"></h2>
+<label><span id="policyLabel"></span> <select id="policy"><option value="lost_sales"></option><option value="backorder"></option></select></label></div>
+<p id="warnings"></p><div class="scroll" id="items"></div>
+<div id="explain"></div></section>
+<footer class="caption-2" id="source"></footer>
+</main>
+<script>
+const meta=__META__, $=id=>document.getElementById(id)
+let kk=false, changes={}, manual={}, seq=0, current
+const t=(ru,kz)=>kk?kz:ru
+const names={beef:['Говядина','Сиыр еті'],chicken:['Курица','Тауық еті'],fish:['Рыба','Балық'],shrimp:['Креветки','Асшаян'],lamb:['Баранина','Қой еті'],squid:['Кальмар','Кальмар']}
+const nameOf=k=>names[k][+kk], kg=g=>`${g/1000} кг`, n=q=>q==null?'—':q.toFixed(1)
+$('origin').innerHTML=meta.origins.map(d=>`<option>${d}</option>`).join('')
+$('origin').value=meta.origins.at(-1)
+function table(headers,rows){
+ return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+}
+function input(key,values,placeholder){
+ return `<input type="number" min="0" max="10000" step="1" aria-label="${key}" data-key="${key}" value="${values[key]??''}" placeholder="${placeholder}">`
+}
+function render(r){
+ const [day,arrival,last]=r.dates
+ $('cut').textContent=t('Срез','Есеп күні')
+ $('title').textContent=t('Поставка','Жеткізу')+' · '+arrival
+ $('info').textContent=t('Демо. Синтетические техкарты, остатки и поставки. Покрытие','Демо. Техкарталар, қор мен жеткізілімдер жасанды. Кезең')+` ${day} — ${last} · ${meta.model.winner} ${meta.model.version}`
+ $('save').textContent=t('Подтвердить локально','Жергілікті растау')
+ $('reset').textContent=t('Сбросить правки','Өзгерістерді жою')
+ $('lang').textContent=kk?'Русский':'Қазақша'
+ $('forecast').textContent=t('Порции на','Порция саны')+' '+day
+ $('hint').textContent=t('Измените порции первого дня. Пустое поле оставляет прогноз. Факт виден только для прошлых дат.','Бірінші күннің порция санын өзгертіңіз. Бос өріс болжамды сақтайды. Нақты дерек тек өткен күндерге берілген.')
+ $('sales').innerHTML=table([t('Блюдо','Тағам'),t('Неделю назад','Бір апта бұрын'),t('Прогноз','Болжам'),t('Диапазон','Аралық'),t('Факт','Нақты'),t('Сценарий','Сценарий')],
+ r.tomorrow.map(x=>[x.dish,n(x.weekly),`<b>${n(x.forecast)}</b>`,`${n(x.low)} … ${n(x.high)}`,n(x.actual),input(x.dish,changes,n(x.forecast))]))
+ $('order').textContent=t('Черновик заказа · упаковки','Тапсырыс жобасы · қаптама')
+ $('policyLabel').textContent=t('Спрос до поставки','Жеткізуге дейінгі сұраныс')
+ $('policy').options[0].textContent=t('Не переносить нехватку','Тапшылықты көшірмеу')
+ $('policy').options[1].textContent=t('Перенести на поставку','Жеткізуге көшіру')
+ const alerts=r.lines.filter(x=>x.early_g).map(x=>nameOf(x.ingredient)+' '+kg(x.early_g))
+ $('warnings').innerHTML=alerts.length?`<span class="warn">${t('Не хватит до поставки','Жеткізуге дейін жетіспейді')} (${day}): ${alerts.join(', ')}</span>`:''
+ $('items').innerHTML=table([t('Продукт','Өнім'),t('Нужно','Қажет'),t('Дефицит','Тапшылық'),t('Исходно','Бастапқы'),t('Расчёт','Есеп'),t('Вручную','Қолмен'),t('Заказ','Тапсырыс')],
+ r.lines.map(x=>[nameOf(x.ingredient),kg(x.need_g),kg(x.deficit_g),x.original_packs,`${x.packs} × ${kg(x.pack_g)}`,input(x.ingredient,manual,x.packs),`<b>${kg(x.final_g)}</b>`]))
+ $('explain').innerHTML=r.lines.map(x=>`<details ${x.ingredient==='beef'?'open':''}><summary>${nameOf(x.ingredient)} · ${t('Как рассчитано','Есептеу жолы')}</summary>
+ ${Object.keys(r.forecast).filter(k=>r.recipes[k][x.ingredient]).map(k=>`<p>${k}: (${r.dates.map((d,i)=>n(i===0?changes[k]??r.forecast[k][d]:r.forecast[k][d])).join(' + ')}) × ${r.recipes[k][x.ingredient]} г</p>`).join('')}
+ <p>${t('Потребность с округлением вверх до грамма за день','Күн сайын грамға дейін жоғары дөңгелектелген қажеттілік')} ${kg(x.need_g)}
+ − ${t('потерянный спрос до поставки','жеткізуге дейін жоғалған сұраныс')} ${kg(x.lost_sales_g)}
+ + ${t('запас','резерв')} ${kg(x.reserve_g)} − ${t('остаток','қалдық')} ${kg(x.stock_g)} − ${t('в пути','жолда')} ${kg(x.incoming_g)}.
+ ${t('Минимум','Ең азы')} ${kg(x.minimum_g)}. ${t('Баланс сверх запаса','Резервтен артық қалдық')} ${kg(x.final_surplus_g)}</p></details>`).join('')
+ $('warnings').innerHTML+=r.lines.filter(x=>x.short_g).map(x=>`<p class="warn">${nameOf(x.ingredient)}: ${t('правка ниже потребности','қажеттіліктен аз')} ${kg(x.short_g)}</p>`).join('')
+ $('source').textContent=`${meta.quality.source} · ${meta.quality.input_days} ${t('дней, пропущено','күн, жетіспейді')} ${meta.quality.missing_days.length} · Europe/Berlin · ${t('Последний факт','Соңғы дерек')} ${meta.origins.at(-1)}`
+ $('msg').textContent=r.id?t('Сохранено локально №','Жергілікті сақталды №')+r.id:''
+}
+async function update(save=false){
+ const id=++seq
+ $('save').disabled=true
+ $('msg').textContent=t('Расчёт…','Есептеу…')
+ try{
+  const res=await fetch(save?'/confirm':'/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:$('origin').value,changes,manual,policy:$('policy').value})})
+  if(!res.ok)throw Error()
+  const r=await res.json()
+  if(id!==seq)return
+  current=r;render(r);$('save').disabled=false
+ }catch{
+  if(id===seq)$('msg').textContent=t('Расчёт не обновлён. Проверьте целые количества, минимум упаковок и подключение.','Есеп жаңартылмады. Бүтін санды, ең аз қаптама санын және байланысты тексеріңіз.')
+ }
+}
+for(const area of ['sales','items']){
+ $(area).oninput=()=>{$('save').disabled=true;seq++}
+ $(area).onchange=e=>{
+  const field=e.target, map=area==='sales'?changes:manual
+  if(!field.reportValidity())return
+  if(field.value==='')delete map[field.dataset.key]
+  else map[field.dataset.key]=Number(field.value)
+  update()
+ }
+}
+$('reset').onclick=$('origin').onchange=()=>{changes={};manual={};update()}
+$('policy').onchange=()=>{manual={};update()}
+$('lang').onclick=()=>{kk=!kk;document.documentElement.lang=kk?'kk':'ru';update()}
+$('save').onclick=()=>update(true)
+update()
+</script></html>
