@@ -108,7 +108,7 @@ uv sync --frozen
 PYTHONPATH=src uv run --frozen python -m restaurant_forecast.demo
 ```
 
-Open [127.0.0.1:8765](http://127.0.0.1:8765) after the experiment completes. Stop with Ctrl+C.
+Open [localhost:8765](http://localhost:8765) or [127.0.0.1:8765](http://127.0.0.1:8765) after the experiment completes. The HTTP server binds to IPv4 loopback and accepts only these two host names with the listening port. Stop with Ctrl+C.
 
 The first run downloads the [versioned ZIP](https://data.mendeley.com/public-api/zip/xv5kp6mxv7/download/1) to `data/source.zip`. Alternatively, download the ZIP from the [dataset page](https://data.mendeley.com/datasets/xv5kp6mxv7/1) and save it at that path without unpacking it. The loader checks the enclosed CSV's SHA-256 on every run. With dependencies installed and the ZIP cached, no network access is needed.
 

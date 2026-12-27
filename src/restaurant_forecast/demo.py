@@ -52,6 +52,13 @@ def confirm(result, path):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def valid_host(self):
+        hosts = self.headers.get_all("Host", [])
+        port = self.server.server_port
+        return len(hosts) == 1 and hosts[0].lower() in {
+            f"127.0.0.1:{port}", f"localhost:{port}",
+        }
+
     def reply(self, data, mime="application/json", status=200):
         self.send_response(status)
         self.send_header("Content-Type", mime+"; charset=utf-8")
@@ -60,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data.encode())
 
     def do_GET(self):
+        if not self.valid_host():
+            return self.send_error(403)
         if self.path != "/":
             return self.send_error(404)
         page = Path(__file__).with_name("dashboard.html").read_text()
@@ -68,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if (self.path not in ("/preview", "/confirm")
                 or self.headers.get("Content-Type") != "application/json"
-                or self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"):
+                or not self.valid_host()):
             return self.send_error(403)
         try:
             length = int(self.headers["Content-Length"])
